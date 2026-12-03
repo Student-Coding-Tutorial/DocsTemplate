@@ -1,0 +1,27 @@
+name: Sync with Template
+
+on:
+  # Runs automatically on the 1st of every month
+  schedule:
+    - cron: "0 0 1 * *"
+  # Allows you to trigger the sync manually from the Actions tab
+  workflow_dispatch:
+
+jobs:
+  repo-sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: actions-template-sync
+        uses: AndreasAugustin/actions-template-sync@v2
+        with:
+          source_repo_path: <owner>/<template-repo>
+          upstream_branch: main
+          # Uncomment the line below ONLY if the template repo is private:
+          # source_gh_token: ${{ secrets.SOURCE_REPO_TOKEN }}

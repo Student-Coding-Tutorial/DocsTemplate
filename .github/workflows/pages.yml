@@ -24,6 +24,29 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      - name: Add Google site verification tag
+        env:
+          google_index: ${{ vars.google_index }}
+        run: |
+          python3 - <<'PY'
+          import html
+          import os
+          from pathlib import Path
+
+          index = Path("./_site/index.html")
+          content = index.read_text()
+          marker = "<!-- GOOGLE_INDEX -->"
+          if marker not in content:
+              raise RuntimeError(f"Missing Google verification marker in {index}")
+
+          token = os.environ.get("google_index", "")
+          tag = (
+              f'<meta name="google-site-verification" content="{html.escape(token, quote=True)}">'
+              if token
+              else ""
+          )
+          index.write_text(content.replace(marker, tag, 1))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./_site

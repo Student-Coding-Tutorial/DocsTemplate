@@ -21,7 +21,7 @@ jobs:
       - name: actions-template-sync
         uses: AndreasAugustin/actions-template-sync@v2
         with:
-          source_repo_path: <owner>/<template-repo>
+          source_repo_path: Student-Coding-Tutorial/DocsTemplate
           upstream_branch: main
           # Uncomment the line below ONLY if the template repo is private:
           # source_gh_token: ${{ secrets.SOURCE_REPO_TOKEN }}

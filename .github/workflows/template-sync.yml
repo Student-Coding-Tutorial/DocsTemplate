@@ -27,15 +27,24 @@ jobs:
       - name: Select active token
         id: auth
         run: |
-          if [ -n "${{ steps.app-token.outputs.token }}" ]; then
+          if [ -n "$APP_TOKEN" ]; then
             echo "Using GitHub App token (full sync including workflows)"
-            echo "token=${{ steps.app-token.outputs.token }}" >> "$GITHUB_OUTPUT"
+            printf 'token=%s\n' "$APP_TOKEN" >> "$GITHUB_OUTPUT"
             echo "has_app=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$REPO_SYNC_TOKEN" ]; then
+            echo "Using REPO_SYNC_TOKEN for repository sync and pull request creation"
+            printf 'token=%s\n' "$REPO_SYNC_TOKEN" >> "$GITHUB_OUTPUT"
+            echo "has_app=false" >> "$GITHUB_OUTPUT"
           else
-            echo "GitHub App not configured; falling back to GITHUB_TOKEN (excluding workflows)"
-            echo "token=${{ secrets.GITHUB_TOKEN }}" >> "$GITHUB_OUTPUT"
+            echo "GitHub App and REPO_SYNC_TOKEN not configured; falling back to GITHUB_TOKEN (excluding workflows)"
+            echo "Set REPO_SYNC_TOKEN with contents:write and pull-requests:write if Actions cannot create pull requests."
+            printf 'token=%s\n' "$GITHUB_TOKEN" >> "$GITHUB_OUTPUT"
             echo "has_app=false" >> "$GITHUB_OUTPUT"
           fi
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_SYNC_TOKEN: ${{ secrets.REPO_SYNC_TOKEN }}
 
       - name: Detect template repository and default branch
         id: template

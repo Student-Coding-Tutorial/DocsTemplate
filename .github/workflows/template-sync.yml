@@ -1,4 +1,4 @@
-name: Template Sync
+name: Sync with Template
 
 on:
   schedule:
@@ -11,8 +11,32 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    env:
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
 
     steps:
+      - name: Generate GitHub App token
+        id: app-token
+        if: env.APP_ID != '' && env.APP_PRIVATE_KEY != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - name: Select active token
+        id: auth
+        run: |
+          if [ -n "${{ steps.app-token.outputs.token }}" ]; then
+            echo "Using GitHub App token (full sync including workflows)"
+            echo "token=${{ steps.app-token.outputs.token }}" >> "$GITHUB_OUTPUT"
+            echo "has_app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "GitHub App not configured; falling back to GITHUB_TOKEN (excluding workflows)"
+            echo "token=${{ secrets.GITHUB_TOKEN }}" >> "$GITHUB_OUTPUT"
+            echo "has_app=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Detect template repository and default branch
         id: template
         env:
@@ -31,10 +55,20 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          token: ${{ steps.auth.outputs.token }}
 
       - name: Sync with template repository
         uses: AndreasAugustin/actions-template-sync@v2
+        env:
+          HAS_APP_TOKEN: ${{ steps.auth.outputs.has_app }}
         with:
+          target_gh_token: ${{ steps.auth.outputs.token }}
           source_repo_path: ${{ steps.template.outputs.repo }}
           upstream_branch: ${{ steps.template.outputs.branch }}
           pr_labels: template-sync
+          is_allow_hooks: true
+          hooks: |
+            precommit:
+              commands:
+                - if [ "$HAS_APP_TOKEN" = "false" ]; then git restore --source=HEAD --staged --worktree -- .github/workflows && git clean -fd -- .github/workflows; fi

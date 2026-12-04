@@ -1,10 +1,8 @@
-name: Sync with Template
+name: Template Sync
 
 on:
-  # Runs automatically on the 1st of every month
   schedule:
-    - cron: "0 0 1 * *"
-  # Allows you to trigger the sync manually from the Actions tab
+    - cron: "0 0 * * 1"
   workflow_dispatch:
 
 jobs:
@@ -15,13 +13,28 @@ jobs:
       pull-requests: write
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Detect template repository and default branch
+        id: template
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TEMPLATE_REPO=$(gh api "repos/${{ github.repository }}" --jq '.template_repository.full_name // empty')
+          TEMPLATE_BRANCH=$(gh api "repos/${{ github.repository }}" --jq '.template_repository.default_branch // empty')
 
-      - name: actions-template-sync
+          if [ -z "$TEMPLATE_REPO" ]; then
+            echo "Error: No upstream template repository found for ${{ github.repository }}."
+            exit 1
+          fi
+
+          echo "repo=$TEMPLATE_REPO" >> "$GITHUB_OUTPUT"
+          echo "branch=$TEMPLATE_BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Sync with template repository
         uses: AndreasAugustin/actions-template-sync@v2
         with:
-          source_repo_path: Student-Coding-Tutorial/DocsTemplate
-          upstream_branch: main
-          # Uncomment the line below ONLY if the template repo is private:
-          # source_gh_token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          source_repo_path: ${{ steps.template.outputs.repo }}
+          upstream_branch: ${{ steps.template.outputs.branch }}
+          pr_labels: template-sync
